@@ -31,7 +31,15 @@ def pack_parts():
             if part.get('quantity', 1) <= 0:
                 return jsonify({'error': f"零件 {part.get('name', '')} 的数量必须大于0"}), 400
 
-        result = calculate_packing(sheet_width, sheet_height, parts)
+        dead_zones = data.get('dead_zones', [])
+
+        for dz in dead_zones:
+            if dz.get('x', 0) < 0 or dz.get('y', 0) < 0:
+                return jsonify({'error': '死区位置不能为负数'}), 400
+            if dz.get('width', 0) <= 0 or dz.get('height', 0) <= 0:
+                return jsonify({'error': '死区尺寸必须大于0'}), 400
+
+        result = calculate_packing(sheet_width, sheet_height, parts, dead_zones)
 
         return jsonify(result)
 

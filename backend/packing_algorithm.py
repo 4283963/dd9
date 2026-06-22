@@ -8,6 +8,12 @@ class Rectangle:
     def area(self):
         return self.width * self.height
 
+    def right(self):
+        return self.x + self.width
+
+    def bottom(self):
+        return self.y + self.height
+
 
 class PackedPart:
     def __init__(self, name, x, y, width, height, rotated=False):
@@ -30,12 +36,57 @@ class PackedPart:
 
 
 class GuillotinePacking:
-    def __init__(self, sheet_width, sheet_height):
+    def __init__(self, sheet_width, sheet_height, dead_zones=None):
         self.sheet_width = sheet_width
         self.sheet_height = sheet_height
         self.free_rectangles = [Rectangle(0, 0, sheet_width, sheet_height)]
         self.packed_parts = []
         self.total_parts_area = 0
+
+        if dead_zones:
+            for dz in dead_zones:
+                self._subtract_dead_zone(dz)
+            self._remove_contained()
+            self._merge_free_rectangles()
+
+    def _rects_overlap(self, a, b):
+        return (a.x < b.right() and a.right() > b.x and
+                a.y < b.bottom() and a.bottom() > b.y)
+
+    def _subtract_dead_zone(self, dz):
+        dz_rect = Rectangle(dz['x'], dz['y'], dz['width'], dz['height'])
+        new_free = []
+        for rect in self.free_rectangles:
+            if not self._rects_overlap(rect, dz_rect):
+                new_free.append(rect)
+                continue
+            slices = self._cut_rect(rect, dz_rect)
+            new_free.extend(slices)
+        self.free_rectangles = new_free
+
+    def _cut_rect(self, rect, dz):
+        result = []
+        left = Rectangle(rect.x, rect.y, dz.x - rect.x, rect.height)
+        if left.width > 0 and left.height > 0:
+            result.append(left)
+
+        right = Rectangle(dz.right(), rect.y, rect.right() - dz.right(), rect.height)
+        if right.width > 0 and right.height > 0:
+            result.append(right)
+
+        top = Rectangle(max(rect.x, dz.x), rect.y,
+                        min(rect.right(), dz.right()) - max(rect.x, dz.x),
+                        dz.y - rect.y)
+        if top.width > 0 and top.height > 0:
+            result.append(top)
+
+        bottom = Rectangle(max(rect.x, dz.x), dz.bottom(),
+                           min(rect.right(), dz.right()) - max(rect.x, dz.x),
+                           rect.bottom() - dz.bottom())
+        if bottom.width > 0 and bottom.height > 0:
+            result.append(bottom)
+
+        return [r for r in result if r.width > 0 and r.height > 0]
 
     def _find_best_position(self, part_width, part_height):
         best_score = float('inf')
@@ -86,8 +137,8 @@ class GuillotinePacking:
     def _is_contained(self, inner, outer):
         return (inner.x >= outer.x and
                 inner.y >= outer.y and
-                inner.x + inner.width <= outer.x + outer.width and
-                inner.y + inner.height <= outer.y + outer.height)
+                inner.right() <= outer.right() and
+                inner.bottom() <= outer.bottom())
 
     def _remove_contained(self):
         i = 0
@@ -120,12 +171,12 @@ class GuillotinePacking:
                     r2 = self.free_rectangles[j]
 
                     if r1.x == r2.x and r1.width == r2.width:
-                        if r1.y + r1.height == r2.y:
+                        if r1.bottom() == r2.y:
                             r1.height += r2.height
                             self.free_rectangles.pop(j)
                             merged = True
                             continue
-                        elif r2.y + r2.height == r1.y:
+                        elif r2.bottom() == r1.y:
                             r1.y = r2.y
                             r1.height += r2.height
                             self.free_rectangles.pop(j)
@@ -133,12 +184,12 @@ class GuillotinePacking:
                             continue
 
                     if r1.y == r2.y and r1.height == r2.height:
-                        if r1.x + r1.width == r2.x:
+                        if r1.right() == r2.x:
                             r1.width += r2.width
                             self.free_rectangles.pop(j)
                             merged = True
                             continue
-                        elif r2.x + r2.width == r1.x:
+                        elif r2.right() == r1.x:
                             r1.x = r2.x
                             r1.width += r2.width
                             self.free_rectangles.pop(j)
@@ -207,6 +258,6 @@ class GuillotinePacking:
         }
 
 
-def calculate_packing(sheet_width, sheet_height, parts):
-    packer = GuillotinePacking(sheet_width, sheet_height)
+def calculate_packing(sheet_width, sheet_height, parts, dead_zones=None):
+    packer = GuillotinePacking(sheet_width, sheet_height, dead_zones)
     return packer.pack(parts)

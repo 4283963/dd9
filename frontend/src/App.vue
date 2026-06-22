@@ -7,10 +7,19 @@
 
     <main class="main-content">
       <div class="left-panel">
-        <PartForm @calculate="handleResult" />
+        <PartForm
+          :dead-zones="deadZones"
+          @calculate="handleResult"
+          @sheet-size-change="handleSheetSizeChange"
+        />
       </div>
       <div class="right-panel">
-        <PackingCanvas :result="packResult" />
+        <PackingCanvas
+          :result="packResult"
+          :sheet-width="sheetWidth"
+          :sheet-height="sheetHeight"
+          v-model:dead-zones="deadZones"
+        />
       </div>
     </main>
 
@@ -26,21 +35,20 @@ import PartForm from './components/PartForm.vue'
 import PackingCanvas from './components/PackingCanvas.vue'
 
 const packResult = ref(null)
+const sheetWidth = ref(2000)
+const sheetHeight = ref(1500)
+const deadZones = ref([])
 
 const handleResult = (result) => {
   packResult.value = result
 }
 
-onMounted(() => {
-  const defaultParts = [
-    { name: '包身正面', width: 300, height: 250, quantity: 1 },
-    { name: '包身背面', width: 300, height: 250, quantity: 1 },
-    { name: '包底', width: 300, height: 100, quantity: 1 },
-    { name: '侧片', width: 250, height: 100, quantity: 2 },
-    { name: '提手', width: 50, height: 400, quantity: 2 },
-    { name: '口袋盖', width: 150, height: 100, quantity: 1 }
-  ]
+const handleSheetSizeChange = (size) => {
+  sheetWidth.value = size.width
+  sheetHeight.value = size.height
+}
 
+onMounted(() => {
   packResult.value = {
     sheet_width: 2000,
     sheet_height: 1500,

@@ -4,11 +4,11 @@
     <div class="sheet-inputs">
       <div class="input-group">
         <label>长度 (mm)</label>
-        <input type="number" v-model.number="sheetWidth" min="1" />
+        <input type="number" v-model.number="sheetWidth" min="1" @input="emitSheetSize" />
       </div>
       <div class="input-group">
         <label>宽度 (mm)</label>
-        <input type="number" v-model.number="sheetHeight" min="1" />
+        <input type="number" v-model.number="sheetHeight" min="1" @input="emitSheetSize" />
       </div>
     </div>
 
@@ -52,7 +52,14 @@
 <script setup>
 import { ref } from 'vue'
 
-const emit = defineEmits(['calculate'])
+const props = defineProps({
+  deadZones: {
+    type: Array,
+    default: () => []
+  }
+})
+
+const emit = defineEmits(['calculate', 'sheetSizeChange'])
 
 const sheetWidth = ref(2000)
 const sheetHeight = ref(1500)
@@ -67,6 +74,10 @@ const parts = ref([
   { name: '提手', width: 50, height: 400, quantity: 2 },
   { name: '口袋盖', width: 150, height: 100, quantity: 1 }
 ])
+
+const emitSheetSize = () => {
+  emit('sheetSizeChange', { width: sheetWidth.value, height: sheetHeight.value })
+}
 
 const addPart = () => {
   parts.value.push({
@@ -96,7 +107,8 @@ const calculate = async () => {
       body: JSON.stringify({
         sheet_width: sheetWidth.value,
         sheet_height: sheetHeight.value,
-        parts: parts.value
+        parts: parts.value,
+        dead_zones: props.deadZones
       })
     })
 
@@ -113,6 +125,8 @@ const calculate = async () => {
     loading.value = false
   }
 }
+
+emitSheetSize()
 </script>
 
 <style scoped>
